@@ -1,0 +1,12 @@
+[project]
+name = "telemetry-tools"
+version = "0.1.0"
+description = "AI token price importer for the telemetry stack"
+requires-python = ">=3.11"
+dependencies = ["pyyaml>=6.0"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false

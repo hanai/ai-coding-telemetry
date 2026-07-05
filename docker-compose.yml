@@ -1,0 +1,107 @@
+services:
+  alloy:
+    image: grafana/alloy:v1.17.0
+    container_name: alloy
+    depends_on:
+      victoriametrics:
+        condition: service_healthy
+      loki:
+        condition: service_started
+    volumes:
+      - ./config/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy-data:/var/lib/alloy/data
+    command: >
+      run --server.http.listen-addr=0.0.0.0:12345 --storage.path=/var/lib/alloy/data --stability.level=experimental --disable-reporting /etc/alloy/config.alloy
+    env_file:
+      - ./.env
+    restart: unless-stopped
+    networks:
+      - traefik_net
+    labels:
+      - "traefik.enable=true"
+
+      # OTLP/gRPC -> Alloy 4317
+      - "traefik.http.routers.otlp-grpc.rule=Host(`${TELEMETRY_HOST}`) && HeaderRegexp(`Content-Type`, `application/grpc.*`)"
+      - "traefik.http.routers.otlp-grpc.entrypoints=websecure"
+      - "traefik.http.routers.otlp-grpc.service=otlp-grpc"
+      - "traefik.http.routers.otlp-grpc.priority=100"
+      - "traefik.http.services.otlp-grpc.loadbalancer.server.port=4317"
+      - "traefik.http.services.otlp-grpc.loadbalancer.server.scheme=h2c"
+
+      # OTLP/HTTP -> Alloy 4318
+      - "traefik.http.routers.otlp-http.rule=Host(`${TELEMETRY_HOST}`) && PathPrefix(`/v1/`)"
+      - "traefik.http.routers.otlp-http.entrypoints=websecure"
+      - "traefik.http.routers.otlp-http.service=otlp-http"
+      - "traefik.http.routers.otlp-http.priority=90"
+      - "traefik.http.services.otlp-http.loadbalancer.server.port=4318"
+
+  victoriametrics:
+    image: victoriametrics/victoria-metrics:v1.145.0
+    container_name: victoriametrics
+    command:
+      - -storageDataPath=/victoria-metrics-data
+      - -retentionPeriod=100y
+      - -httpListenAddr=:8428
+    volumes:
+      - victoriametrics-data:/victoria-metrics-data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8428/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    networks:
+      - traefik_net
+
+  loki:
+    image: grafana/loki:3.7.2
+    container_name: loki
+    command:
+      - -config.file=/etc/loki/loki-config.yaml
+    volumes:
+      - ./config/loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+      - loki-data:/loki
+    restart: unless-stopped
+    networks:
+      - traefik_net
+
+  grafana:
+    image: grafana/grafana-oss:13.0.2
+    container_name: grafana
+    depends_on:
+      victoriametrics:
+        condition: service_healthy
+      loki:
+        condition: service_started
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me-local-grafana-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    volumes:
+      - ./config/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./config/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.grafana.rule=Host(`${GRAFANA_HOST}`)
+      - traefik.http.routers.grafana.entrypoints=websecure
+      - traefik.http.services.grafana.loadbalancer.server.port=3000
+    restart: unless-stopped
+    networks:
+      - traefik_net
+
+networks:
+  traefik_net:
+    external: true
+    name: ${TRAEFIK_NETWORK:-traefik_net}
+
+volumes:
+  alloy-data:
+  victoriametrics-data:
+  loki-data:
+  grafana-data:

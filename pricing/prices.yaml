@@ -1,0 +1,147 @@
+version: 1
+# Universe of clients for wildcard expansion: a rule that omits match.client is
+# applied to every client listed here (e.g. glm-5.2 below is priced for both).
+clients: [claude_code, codex]
+prices:
+  # --- Claude Code: claude-fable-5 (LiteLLM provider=anthropic, official) ---
+  - id: claude-fable5-input-2026-06-01
+    match: {model: claude-fable-5, token_type: input}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 10.00
+  - id: claude-fable5-output-2026-06-01
+    match: {model: claude-fable-5, token_type: output}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 50.00
+  - id: claude-fable5-cacheread-2026-06-01
+    match: {model: claude-fable-5, token_type: cache_read}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 1.00
+  - id: claude-fable5-cachewrite-2026-06-01
+    match: {model: claude-fable-5, token_type: cache_write}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 12.50
+
+  # --- Claude Code: claude-opus-4-8 (LiteLLM provider=anthropic, official) ---
+  - id: claude-opus48-input-2026-06-01
+    match: {model: claude-opus-4-8, token_type: input}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 5.00
+  - id: claude-opus48-output-2026-06-01
+    match: {model: claude-opus-4-8, token_type: output}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 25.00
+  - id: claude-opus48-cacheread-2026-06-01
+    match: {model: claude-opus-4-8, token_type: cache_read}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 0.50
+  - id: claude-opus48-cachewrite-2026-06-01
+    match: {model: claude-opus-4-8, token_type: cache_write}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 6.25
+
+  # --- Claude Code: claude-sonnet-4-6 (LiteLLM provider=anthropic, official) ---
+  - id: claude-sonnet46-input-2026-06-01
+    match: {model: claude-sonnet-4-6, token_type: input}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 3.00
+  - id: claude-sonnet46-output-2026-06-01
+    match: {model: claude-sonnet-4-6, token_type: output}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 15.00
+  - id: claude-sonnet46-cacheread-2026-06-01
+    match: {model: claude-sonnet-4-6, token_type: cache_read}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 0.30
+  - id: claude-sonnet46-cachewrite-2026-06-01
+    match: {model: claude-sonnet-4-6, token_type: cache_write}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 3.75
+
+  # --- Claude Code: claude-sonnet-5 (LiteLLM provider=anthropic, official) ---
+  - id: claude-sonnet5-input-2026-06-01
+    match: {model: claude-sonnet-5, token_type: input}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 3.00
+  - id: claude-sonnet5-output-2026-06-01
+    match: {model: claude-sonnet-5, token_type: output}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 15.00
+  - id: claude-sonnet5-cacheread-2026-06-01
+    match: {model: claude-sonnet-5, token_type: cache_read}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 0.30
+  - id: claude-sonnet5-cachewrite-2026-06-01
+    match: {model: claude-sonnet-5, token_type: cache_write}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 3.75
+
+  # --- Claude Code: claude-haiku-4-5-20251001 (LiteLLM provider=anthropic, official) ---
+  - id: claude-haiku45-input-2026-06-01
+    match: {model: claude-haiku-4-5-20251001, token_type: input}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 1.00
+  - id: claude-haiku45-output-2026-06-01
+    match: {model: claude-haiku-4-5-20251001, token_type: output}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 5.00
+  - id: claude-haiku45-cacheread-2026-06-01
+    match: {model: claude-haiku-4-5-20251001, token_type: cache_read}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 0.10
+  - id: claude-haiku45-cachewrite-2026-06-01
+    match: {model: claude-haiku-4-5-20251001, token_type: cache_write}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 1.25
+
+  # --- Claude Code: glm-5.2 (user-provided equivalent API price; no official
+  #     z.ai/Zhipu entry in LiteLLM. cache_write intentionally omitted.) ---
+  - id: glm52-input-2026-06-01
+    match: {model: glm-5.2, token_type: input}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 1.40
+  - id: glm52-output-2026-06-01
+    match: {model: glm-5.2, token_type: output}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 4.40
+  - id: glm52-cacheread-2026-06-01
+    match: {model: glm-5.2, token_type: cache_read}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 0.26
+
+  # --- Codex: gpt-5.5 (LiteLLM provider=openai, official; auth_mode selector
+  #     retained; reasoning_output billed at output rate per OpenAI convention) ---
+  - id: codex-gpt55-input-2026-06-01
+    match: {model: gpt-5.5, token_type: input}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 5.00
+  - id: codex-gpt55-output-2026-06-01
+    match: {model: gpt-5.5, token_type: output}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 30.00
+  - id: codex-gpt55-cacheread-2026-06-01
+    match: {model: gpt-5.5, token_type: cache_read}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 0.50
+  - id: codex-gpt55-reasoning-2026-06-01
+    match: {model: gpt-5.5, token_type: reasoning_output}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 30.00
+
+  # --- Codex: gpt-5.4-mini (LiteLLM provider=openai, official; auth_mode selector
+  #     retained; reasoning_output billed at output rate per OpenAI convention) ---
+  - id: codex-gpt54mini-input-2026-06-01
+    match: {model: gpt-5.4-mini, token_type: input}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 0.75
+  - id: codex-gpt54mini-output-2026-06-01
+    match: {model: gpt-5.4-mini, token_type: output}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 4.50
+  - id: codex-gpt54mini-cacheread-2026-06-01
+    match: {model: gpt-5.4-mini, token_type: cache_read}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 0.075
+  - id: codex-gpt54mini-reasoning-2026-06-01
+    match: {model: gpt-5.4-mini, token_type: reasoning_output}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 4.50

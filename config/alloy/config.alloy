@@ -1,0 +1,84 @@
+otelcol.auth.bearer "ingest" {
+  token = sys.env("ALLOY_OTLP_TOKEN")
+}
+
+otelcol.receiver.otlp "ingest" {
+  grpc {
+    endpoint = "0.0.0.0:4317"
+    auth     = otelcol.auth.bearer.ingest.handler
+  }
+
+  http {
+    endpoint = "0.0.0.0:4318"
+    auth     = otelcol.auth.bearer.ingest.handler
+  }
+
+  output {
+    metrics = [otelcol.processor.memory_limiter.ingest.input]
+    logs    = [otelcol.processor.memory_limiter.ingest.input]
+  }
+}
+
+otelcol.processor.memory_limiter "ingest" {
+  check_interval         = "1s"
+  limit_percentage       = 75
+  spike_limit_percentage = 15
+
+  output {
+    metrics = [otelcol.processor.batch.ingest.input]
+    logs    = [otelcol.processor.batch.ingest.input]
+  }
+}
+
+otelcol.processor.batch "ingest" {
+  output {
+    metrics = [otelcol.processor.transform.host_labels.input]
+    logs    = [otelcol.exporter.loki.to_loki.input]
+  }
+}
+
+// Copy host identity from resource attributes onto each metric datapoint so
+// otelcol.exporter.prometheus emits them as labels (it only puts resource
+// attributes into target_info otherwise).
+otelcol.processor.transform "host_labels" {
+  error_mode = "ignore"
+
+  metric_statements {
+    context = "datapoint"
+    statements = [
+      `set(attributes["host.name"], resource.attributes["host.name"])`,
+      `set(attributes["host.id"], resource.attributes["host.id"])`,
+    ]
+  }
+
+  output {
+    metrics = [otelcol.processor.deltatocumulative.ingest.input]
+  }
+}
+
+otelcol.processor.deltatocumulative "ingest" {
+  max_stale = "1h"
+  output {
+    metrics = [otelcol.exporter.prometheus.local.input]
+  }
+}
+
+otelcol.exporter.prometheus "local" {
+  forward_to = [prometheus.remote_write.victoriametrics.receiver]
+}
+
+prometheus.remote_write "victoriametrics" {
+  endpoint {
+    url = "http://victoriametrics:8428/api/v1/write"
+  }
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
+
+otelcol.exporter.loki "to_loki" {
+  forward_to = [loki.write.local.receiver]
+}

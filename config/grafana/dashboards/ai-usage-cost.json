@@ -1,0 +1,1518 @@
+{
+  "uid": "ai-usage-cost",
+  "title": "AI Tool Token Usage & Cost",
+  "schemaVersion": 39,
+  "version": 16,
+  "tags": [
+    "ai",
+    "cost"
+  ],
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "refresh": "",
+  "templating": {
+    "list": [
+      {
+        "name": "client",
+        "label": "Client",
+        "type": "custom",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "query": "claude_code,codex",
+        "options": []
+      },
+      {
+        "name": "host",
+        "label": "Host",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+        },
+        "definition": "label_values({__name__=~\"claude_code_token_usage_tokens_total|codex_turn_token_usage_sum\"}, host_name)",
+        "query": {
+          "query": "label_values({__name__=~\"claude_code_token_usage_tokens_total|codex_turn_token_usage_sum\"}, host_name)",
+          "refId": "host"
+        },
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 2,
+        "sort": 1
+      },
+      {
+        "name": "model",
+        "label": "Model",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "victoriametrics"
+        },
+        "definition": "label_values({__name__=~\"claude_code_token_usage_tokens_total|codex_turn_token_usage_sum\", host_name=~\"$host\"}, model)",
+        "query": {
+          "query": "label_values({__name__=~\"claude_code_token_usage_tokens_total|codex_turn_token_usage_sum\", host_name=~\"$host\"}, model)",
+          "refId": "model"
+        },
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "refresh": 2,
+        "sort": 1
+      },
+      {
+        "name": "token_type",
+        "label": "Token type",
+        "type": "custom",
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": "All",
+          "value": "$__all"
+        },
+        "query": "input,output,cache_read,cache_write,reasoning_output",
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "type": "row",
+      "title": "Summary",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "id": 1,
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Tokens (range)",
+      "id": 2,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__range]),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__range])),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__range])),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__range])),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum(usage)"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Est. cost (range)",
+      "id": 3,
+      "description": "Whole-range usage priced at the current price; a range spanning a price change is slightly mispriced (the daily cost chart prices each day correctly).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__range]),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__range])),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__range])),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__range])),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum(cost)"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Tokens / day (range avg)",
+      "id": 4,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__range]),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__range])),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__range])),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__range])),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum(usage) / ($__range_s/86400)"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Est. cost / day (range avg)",
+      "id": 5,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 1
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__range]),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__range])),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__range])),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__range])),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum(cost) / ($__range_s/86400)"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Today (UTC)",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
+      "id": 40,
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Tokens (today)",
+      "id": 41,
+      "description": "Calendar day to date, UTC.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "interval": "1d",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__interval] offset -$__interval),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum(usage)"
+        }
+      ]
+    },
+    {
+      "type": "stat",
+      "title": "Est. cost (today)",
+      "id": 42,
+      "description": "Calendar day to date, UTC.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "interval": "1d",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "area"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": false,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__interval] offset -$__interval),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum(cost)"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Activity",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 12
+      },
+      "id": 60,
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Tokens by model (auto interval)",
+      "id": 61,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 13
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 70
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{client}} / {{model}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__interval] offset -$__interval),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum by (client,model) (usage)"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Est. cost by model (auto interval)",
+      "id": 62,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 13
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 70
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{client}} / {{model}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__interval] offset -$__interval),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum by (client,model) (cost)"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Tokens by type (auto interval)",
+      "id": 63,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 21
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 70
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{token_type}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__interval] offset -$__interval),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum by (token_type) (usage)"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Tokens by client (auto interval)",
+      "id": 64,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 21
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{client}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__interval] offset -$__interval),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum by (client) (usage)"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Model share",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 29
+      },
+      "id": 50,
+      "panels": []
+    },
+    {
+      "type": "piechart",
+      "title": "Last 24h",
+      "id": 51,
+      "description": "Trailing 24h window ending now (not calendar-aligned). Total tokens per model; ignores the Token type filter (Claude: all four types, Codex: input+output).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 30
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "pieType": "pie",
+        "displayLabels": [
+          "percent",
+          "name"
+        ],
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value"
+          ]
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{model}}",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "sum by (model) ( label_match( label_set(sum by(model)(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[1d])),\"client\",\"claude_code\") or label_set(sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=~\"input|output\",model=~\"$model\"}[1d])),\"client\",\"codex\") ,\"client\",\"$client\") )"
+        }
+      ]
+    },
+    {
+      "type": "piechart",
+      "title": "Last 7d",
+      "id": 52,
+      "description": "Trailing 7d window ending now (not calendar-aligned). Total tokens per model; ignores the Token type filter (Claude: all four types, Codex: input+output).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 30
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "pieType": "pie",
+        "displayLabels": [
+          "percent",
+          "name"
+        ],
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value"
+          ]
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{model}}",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "sum by (model) ( label_match( label_set(sum by(model)(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[7d])),\"client\",\"claude_code\") or label_set(sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=~\"input|output\",model=~\"$model\"}[7d])),\"client\",\"codex\") ,\"client\",\"$client\") )"
+        }
+      ]
+    },
+    {
+      "type": "piechart",
+      "title": "Last 30d",
+      "id": 53,
+      "description": "Trailing 30d window ending now (not calendar-aligned). Total tokens per model; ignores the Token type filter (Claude: all four types, Codex: input+output).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 40
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "pieType": "pie",
+        "displayLabels": [
+          "percent",
+          "name"
+        ],
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value"
+          ]
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{model}}",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "sum by (model) ( label_match( label_set(sum by(model)(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[30d])),\"client\",\"claude_code\") or label_set(sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=~\"input|output\",model=~\"$model\"}[30d])),\"client\",\"codex\") ,\"client\",\"$client\") )"
+        }
+      ]
+    },
+    {
+      "type": "piechart",
+      "title": "Last 365d",
+      "id": 54,
+      "description": "Trailing 365d window ending now (not calendar-aligned). Total tokens per model; ignores the Token type filter (Claude: all four types, Codex: input+output).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 40
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "pieType": "pie",
+        "displayLabels": [
+          "percent",
+          "name"
+        ],
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "values": [
+            "value"
+          ]
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{model}}",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "sum by (model) ( label_match( label_set(sum by(model)(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[365d])),\"client\",\"claude_code\") or label_set(sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=~\"input|output\",model=~\"$model\"}[365d])),\"client\",\"codex\") ,\"client\",\"$client\") )"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Daily trends",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 50
+      },
+      "id": 10,
+      "panels": []
+    },
+    {
+      "type": "timeseries",
+      "title": "Tokens by model (daily)",
+      "id": 11,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 51
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 70
+          }
+        },
+        "overrides": []
+      },
+      "interval": "1d",
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{client}} / {{model}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__interval] offset -$__interval),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum by (client,model) (usage)"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Est. cost by model (daily)",
+      "id": 12,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 51
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 70
+          }
+        },
+        "overrides": []
+      },
+      "interval": "1d",
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{client}} / {{model}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__interval] offset -$__interval),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum by (client,model) (cost)"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Tokens by type (daily)",
+      "id": 13,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 59
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 70
+          }
+        },
+        "overrides": []
+      },
+      "interval": "1d",
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{token_type}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__interval] offset -$__interval),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum by (token_type) (usage)"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Tokens by client (daily)",
+      "id": 14,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 59
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "interval": "1d",
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{client}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__interval] offset -$__interval),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum by (client) (usage)"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Leaderboard",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 67
+      },
+      "id": 20,
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "By model & client",
+      "id": 21,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 68
+      },
+      "options": {
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Estimated cost"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value #TOT": "Total tokens",
+              "Value #COST": "Estimated cost",
+              "Value #IN": "Input",
+              "Value #OUT": "Output",
+              "Value #CR": "Cache read",
+              "Value #CW": "Cache write"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "refId": "TOT",
+          "format": "table",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__range]),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__range])),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__range])),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__range])),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum by (client,model) (usage)"
+        },
+        {
+          "refId": "COST",
+          "format": "table",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__range]),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__range])),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__range])),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__range])),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum by (client,model) (cost)"
+        },
+        {
+          "refId": "IN",
+          "format": "table",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__range]),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__range])),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__range])),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__range])),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum by (client,model) (label_match(usage_all,\"token_type\",\"input\"))"
+        },
+        {
+          "refId": "OUT",
+          "format": "table",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__range]),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__range])),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__range])),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__range])),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum by (client,model) (label_match(usage_all,\"token_type\",\"output\"))"
+        },
+        {
+          "refId": "CR",
+          "format": "table",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__range]),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__range])),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__range])),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__range])),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum by (client,model) (label_match(usage_all,\"token_type\",\"cache_read\"))"
+        },
+        {
+          "refId": "CW",
+          "format": "table",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__range]),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__range])),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__range])),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__range])),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum by (client,model) (label_match(usage_all,\"token_type\",\"cache_write\"))"
+        }
+      ]
+    },
+    {
+      "type": "row",
+      "title": "Caching",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 77
+      },
+      "id": 70,
+      "panels": []
+    },
+    {
+      "type": "stat",
+      "title": "Cache hit rate (range)",
+      "id": 71,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 0,
+        "y": 78
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "decimals": 1,
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "legendFormat": "claude_code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "label_match(label_set( sum(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",type=\"cacheRead\",model=~\"$model\"}[$__range])) / sum(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",type=~\"input|cacheRead|cacheCreation\",model=~\"$model\"}[$__range])) ,\"client\",\"claude_code\"),\"client\",\"$client\")"
+        },
+        {
+          "refId": "B",
+          "instant": true,
+          "legendFormat": "codex",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "label_match(label_set( sum(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__range])) / sum(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__range])) ,\"client\",\"codex\"),\"client\",\"$client\")"
+        }
+      ],
+      "description": "Share of prompt-side tokens served from cache over the selected range. claude_code: cacheRead / (input + cacheRead + cacheCreation); codex: cached_input / input (valid because cached_input is a subset of input). Honors Client and Model filters; ignores Token type (a ratio needs the unfiltered type mix)."
+    },
+    {
+      "type": "timeseries",
+      "title": "Cache hit rate by client (daily)",
+      "id": 72,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 16,
+        "x": 8,
+        "y": 78
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "interval": "1d",
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "mean"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "claude_code",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "label_match(label_set( sum(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",type=\"cacheRead\",model=~\"$model\"}[$__interval] offset -$__interval)) / sum(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",type=~\"input|cacheRead|cacheCreation\",model=~\"$model\"}[$__interval] offset -$__interval)) ,\"client\",\"claude_code\"),\"client\",\"$client\")"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "codex",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "label_match(label_set( sum(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__interval] offset -$__interval)) / sum(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__interval] offset -$__interval)) ,\"client\",\"codex\"),\"client\",\"$client\")"
+        }
+      ],
+      "description": "Daily cache hit rate per client (UTC days). Same definition as the range stat. Honors Client and Model filters; ignores Token type."
+    },
+    {
+      "type": "row",
+      "title": "Pricing diagnostics",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 86
+      },
+      "id": 30,
+      "panels": []
+    },
+    {
+      "type": "table",
+      "title": "Unpriced tokens",
+      "id": 31,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 16,
+        "x": 0,
+        "y": 87
+      },
+      "options": {
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Unpriced tokens"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__range]),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__range])),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__range])),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__range])),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum by (client,model,token_type) (usage unless on(client,model,token_type) price) > 0"
+        }
+      ],
+      "description": "Usage with no matching price rule (these tokens are excluded from cost)."
+    },
+    {
+      "type": "table",
+      "title": "Unknown token types",
+      "id": 32,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 16,
+        "y": 87
+      },
+      "options": {
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "renameByName": {
+              "Value": "Tokens"
+            }
+          }
+        }
+      ],
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "sum by (client,token_type) ( label_mismatch( (label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\"}[$__range]),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\")) or (label_set(label_map(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type!=\"total\"}[$__range]),\"token_type\",\"cached_input\",\"cache_read\"),\"client\",\"codex\")) ,\"token_type\",\"input|output|cache_read|cache_write|reasoning_output\") )"
+        }
+      ],
+      "description": "Token types outside the normalized set (input / output / cache_read / cache_write / reasoning_output)."
+    },
+    {
+      "type": "stat",
+      "title": "Last price import",
+      "id": 33,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 8,
+        "x": 0,
+        "y": 95
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dateTimeFromNow"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "instant": true,
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "last_over_time(llm_price_import_timestamp_seconds[60d]) * 1000"
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
+      "title": "Cost cross-check: computed vs self-reported (Claude Code)",
+      "id": 34,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "victoriametrics"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 16,
+        "x": 8,
+        "y": 95
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "custom": {
+            "drawStyle": "line",
+            "fillOpacity": 10
+          }
+        },
+        "overrides": []
+      },
+      "interval": "1d",
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "sum"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Computed (prices.yaml)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "WITH (\n  claude_usage = label_set(label_del(label_map(label_copy(increase_pure(claude_code_token_usage_tokens_total{host_name=~\"$host\",model=~\"$model\"}[$__interval] offset -$__interval),\"type\",\"token_type\"),\"token_type\",\"cacheRead\",\"cache_read\",\"cacheCreation\",\"cache_write\"),\"type\"),\"client\",\"claude_code\"),\n  cx_input = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_cached = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"cached_input\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  cx_output = sum by(model)(increase_pure(codex_turn_token_usage_sum{host_name=~\"$host\",token_type=\"output\",model=~\"$model\"}[$__interval] offset -$__interval)),\n  codex_usage = label_set(label_set(cx_input - (cx_cached or cx_input*0),\"token_type\",\"input\"),\"client\",\"codex\") or label_set(label_set(cx_cached,\"token_type\",\"cache_read\"),\"client\",\"codex\") or label_set(label_set(cx_output,\"token_type\",\"output\"),\"client\",\"codex\"),\n  usage_all = label_match(claude_usage or codex_usage,\"client\",\"$client\"),\n  usage = label_match(usage_all,\"token_type\",\"$token_type\"),\n  price = last_over_time(llm_token_price_usd_per_million[14d]),\n  cost = usage * on(client,model,token_type) group_left() (price/1e6)\n)\nsum(label_match(cost,\"client\",\"claude_code\"))"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Self-reported (Claude Code)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "victoriametrics"
+          },
+          "expr": "sum(increase_pure(claude_code_cost_usage_USD_total{host_name=~\"$host\",model=~\"$model\"}[$__interval] offset -$__interval))"
+        }
+      ],
+      "description": "Pricing-pipeline sanity check: daily cost computed from prices.yaml vs the cost Claude Code reports about itself (claude_code_cost_usage_USD_total). Only Claude Code self-reports cost (Codex has no equivalent), so both series cover claude_code only. Compare with Client and Token type set to All — narrowing them lowers only the computed series. A persistent gap means prices.yaml disagrees with Anthropic's own pricing. UTC daily buckets."
+    }
+  ]
+}
