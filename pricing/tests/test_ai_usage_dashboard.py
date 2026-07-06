@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 
 
@@ -83,7 +84,12 @@ def test_usage_rollups_include_initial_sparse_counter_samples():
 # sum codex usage as a total is input + output. Summing `token_type!="total"`
 # would re-add cached_input (double count); that pattern is banned in any panel
 # that totals tokens by model.
-CODEX_TOTAL_FRAGMENT = 'codex_turn_token_usage_sum{token_type=~"input|output"'
+# Matcher order inside {} is not significant (e.g. host_name may precede
+# token_type), so bind the selector to the metric with a regex instead of a
+# literal prefix.
+CODEX_TOTAL_FRAGMENT = re.compile(
+    r'codex_turn_token_usage_sum\{[^}]*token_type=~"input\|output"'
+)
 CODEX_DOUBLE_COUNT_TRAP = 'token_type!="total"'
 
 
@@ -98,7 +104,7 @@ def test_by_model_pies_total_codex_as_input_plus_output():
             expr = target.get("expr", "")
             if "codex_turn_token_usage_sum" not in expr:
                 continue
-            if CODEX_DOUBLE_COUNT_TRAP in expr or CODEX_TOTAL_FRAGMENT not in expr:
+            if CODEX_DOUBLE_COUNT_TRAP in expr or not CODEX_TOTAL_FRAGMENT.search(expr):
                 offenders.append(f"{title} #{target['refId']}")
 
     assert offenders == []

@@ -1,3 +1,23 @@
+# Dashboards
+
+Two provisioned dashboards split cleanly by datasource and retention:
+
+- **`ai-usage-cost.json`** ("AI Tool Token Usage & Cost") — usage & cost, from
+  VictoriaMetrics counters (100y retention). Documented in detail below.
+- **`ai-agent-behavior.json`** ("AI Agent Behavior & Reliability") — tool-call
+  success rate, duration percentiles, and recent failures, from `tool_result`
+  events in **Loki** (60d retention — panels have no data past that horizon).
+  Two symmetric sections, one per client; tool-name vocabularies are **not**
+  normalized across clients (Claude `Bash`/`Edit` vs Codex
+  `exec_command`/`apply_patch`), deliberately. Event filters: Claude
+  `body="claude_code.tool_result"` (job `claude-code`); Codex
+  `attributes_event_name="codex.tool_result"` (`service_name=~"codex.*"`).
+  Both carry `success`, `tool_name`, `duration_ms` attributes; failure detail
+  is `error_type` (Claude) / `output` (Codex). The per-tool table's query B
+  uses an `or <calls> * 0` zero-fallback so tools with no successes in range
+  still join. This dashboard is intentionally **outside** the cost dashboard's
+  `WITH`-prelude invariants and its tests.
+
 # AI Usage & Cost dashboard — data model and invariants
 
 `ai-usage-cost.json` ("AI Tool Token Usage & Cost") reports token usage and
