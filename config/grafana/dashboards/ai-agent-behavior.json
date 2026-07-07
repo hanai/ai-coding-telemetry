@@ -6,14 +6,46 @@
     "agent"
   ],
   "schemaVersion": 39,
-  "version": 1,
+  "version": 3,
   "time": {
     "from": "now-7d",
     "to": "now"
   },
   "refresh": "",
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "codex_model",
+        "label": "Codex model",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki"
+        },
+        "query": {
+          "label": "model",
+          "stream": "{service_name=~\"codex.*\"}",
+          "type": 1,
+          "refId": "LokiVariableQueryEditor-VariableQuery"
+        },
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "options": [],
+        "description": "Filters the Codex section only. Logs ingested before 2026-07-07 have no model label; keep 'All' selected to include them."
+      }
+    ]
   },
   "panels": [
     {
@@ -554,6 +586,226 @@
       }
     },
     {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Success rate by client version",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 19
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum by (resources_service_version) (count_over_time({service_name=\"claude-code\"} | json | body=\"claude_code.tool_result\" | attributes_success=\"true\" [$__auto])) / sum by (resources_service_version) (count_over_time({service_name=\"claude-code\"} | json | body=\"claude_code.tool_result\" [$__auto]))",
+          "queryType": "range",
+          "refId": "A",
+          "legendFormat": "{{resources_service_version}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "drawStyle": "line"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 18,
+      "type": "table",
+      "title": "By client version (range)",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 19
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum by (resources_service_version) (count_over_time({service_name=\"claude-code\"} | json | body=\"claude_code.tool_result\" [$__range]))",
+          "queryType": "instant",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum by (resources_service_version) (count_over_time({service_name=\"claude-code\"} | json | body=\"claude_code.tool_result\" | attributes_success=\"true\" [$__range])) or sum by (resources_service_version) (count_over_time({service_name=\"claude-code\"} | json | body=\"claude_code.tool_result\" [$__range])) * 0",
+          "queryType": "instant",
+          "refId": "B"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "alias": "Success rate",
+            "replaceFields": false,
+            "binary": {
+              "left": "Value #B",
+              "operator": "/",
+              "right": "Value #A"
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "alias": "Failures",
+            "replaceFields": false,
+            "binary": {
+              "left": "Value #A",
+              "operator": "-",
+              "right": "Value #B"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value #B": true
+            },
+            "renameByName": {
+              "resources_service_version": "Version",
+              "Value #A": "Calls"
+            },
+            "indexByName": {
+              "resources_service_version": 0,
+              "Value #A": 1,
+              "Failures": 2,
+              "Success rate": 3
+            }
+          }
+        }
+      ],
+      "options": {
+        "sortBy": [
+          {
+            "displayName": "Calls",
+            "desc": true
+          }
+        ],
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        },
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Success rate"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 0.9
+                    },
+                    {
+                      "color": "green",
+                      "value": 0.97
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "id": 9,
       "type": "row",
       "title": "Codex",
@@ -562,7 +814,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 19
+        "y": 26
       },
       "panels": []
     },
@@ -578,7 +830,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 20
+        "y": 27
       },
       "targets": [
         {
@@ -587,7 +839,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({service_name=~\"codex.*\"} | json | attributes_event_name=\"codex.tool_result\" [$__range]))",
+          "expr": "sum(count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" [$__range]))",
           "queryType": "instant",
           "refId": "A"
         }
@@ -629,7 +881,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 20
+        "y": 27
       },
       "targets": [
         {
@@ -638,7 +890,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({service_name=~\"codex.*\"} | json | attributes_event_name=\"codex.tool_result\" | attributes_success=\"true\" [$__range])) / sum(count_over_time({service_name=~\"codex.*\"} | json | attributes_event_name=\"codex.tool_result\" [$__range]))",
+          "expr": "sum(count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" | attributes_success=\"true\" [$__range])) / sum(count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" [$__range]))",
           "queryType": "instant",
           "refId": "A"
         }
@@ -697,7 +949,7 @@
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 20
+        "y": 27
       },
       "targets": [
         {
@@ -706,7 +958,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({service_name=~\"codex.*\"} | json | attributes_event_name=\"codex.tool_result\" | attributes_success=\"false\" [$__range]))",
+          "expr": "sum(count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" | attributes_success=\"false\" [$__range]))",
           "queryType": "instant",
           "refId": "A"
         }
@@ -749,7 +1001,7 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 20
+        "y": 27
       },
       "targets": [
         {
@@ -758,7 +1010,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum(count_over_time({service_name=~\"codex.*\"} | json | attributes_event_name=\"codex.tool_result\" | attributes_success=\"true\" [$__auto])) / sum(count_over_time({service_name=~\"codex.*\"} | json | attributes_event_name=\"codex.tool_result\" [$__auto]))",
+          "expr": "sum(count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" | attributes_success=\"true\" [$__auto])) / sum(count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" [$__auto]))",
           "queryType": "range",
           "refId": "A",
           "legendFormat": "success rate"
@@ -809,7 +1061,7 @@
         "h": 5,
         "w": 12,
         "x": 0,
-        "y": 24
+        "y": 31
       },
       "targets": [
         {
@@ -818,7 +1070,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "quantile_over_time(0.5, {service_name=~\"codex.*\"} | json | attributes_event_name=\"codex.tool_result\" | unwrap attributes_duration_ms [$__auto]) by ()",
+          "expr": "quantile_over_time(0.5, {service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" | unwrap attributes_duration_ms [$__auto]) by ()",
           "queryType": "range",
           "refId": "A",
           "legendFormat": "p50"
@@ -829,7 +1081,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "quantile_over_time(0.95, {service_name=~\"codex.*\"} | json | attributes_event_name=\"codex.tool_result\" | unwrap attributes_duration_ms [$__auto]) by ()",
+          "expr": "quantile_over_time(0.95, {service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" | unwrap attributes_duration_ms [$__auto]) by ()",
           "queryType": "range",
           "refId": "B",
           "legendFormat": "p95"
@@ -904,7 +1156,7 @@
         "h": 9,
         "w": 10,
         "x": 0,
-        "y": 29
+        "y": 36
       },
       "targets": [
         {
@@ -913,7 +1165,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum by (attributes_tool_name) (count_over_time({service_name=~\"codex.*\"} | json | attributes_event_name=\"codex.tool_result\" [$__range]))",
+          "expr": "sum by (attributes_tool_name) (count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" [$__range]))",
           "queryType": "instant",
           "refId": "A"
         },
@@ -923,7 +1175,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum by (attributes_tool_name) (count_over_time({service_name=~\"codex.*\"} | json | attributes_event_name=\"codex.tool_result\" | attributes_success=\"true\" [$__range])) or sum by (attributes_tool_name) (count_over_time({service_name=~\"codex.*\"} | json | attributes_event_name=\"codex.tool_result\" [$__range])) * 0",
+          "expr": "sum by (attributes_tool_name) (count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" | attributes_success=\"true\" [$__range])) or sum by (attributes_tool_name) (count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" [$__range])) * 0",
           "queryType": "instant",
           "refId": "B"
         }
@@ -1065,7 +1317,7 @@
         "h": 9,
         "w": 14,
         "x": 10,
-        "y": 29
+        "y": 36
       },
       "targets": [
         {
@@ -1074,7 +1326,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "{service_name=~\"codex.*\"} | json | attributes_event_name=\"codex.tool_result\" | attributes_success=\"false\" | line_format \"{{.attributes_tool_name}} ({{.attributes_duration_ms}}ms) {{.attributes_output | trunc 200}}\"",
+          "expr": "{service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" | attributes_success=\"false\" | line_format \"{{.attributes_tool_name}} ({{.attributes_duration_ms}}ms) {{.attributes_output | trunc 200}}\"",
           "queryType": "range",
           "refId": "A"
         }
@@ -1088,6 +1340,228 @@
         "showLabels": false,
         "showCommonLabels": false,
         "prettifyLogMessage": false
+      }
+    },
+    {
+      "id": 19,
+      "type": "timeseries",
+      "title": "Success rate by model",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 45
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum by (attributes_model) (count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" | attributes_success=\"true\" [$__auto])) / sum by (attributes_model) (count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" [$__auto]))",
+          "queryType": "range",
+          "refId": "A",
+          "legendFormat": "{{attributes_model}}"
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "none"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1,
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "drawStyle": "line"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 20,
+      "type": "table",
+      "title": "By model / version (range)",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 45
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum by (attributes_model, resources_service_version) (count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" [$__range]))",
+          "queryType": "instant",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
+          "editorMode": "code",
+          "expr": "sum by (attributes_model, resources_service_version) (count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" | attributes_success=\"true\" [$__range])) or sum by (attributes_model, resources_service_version) (count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" [$__range])) * 0",
+          "queryType": "instant",
+          "refId": "B"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "alias": "Success rate",
+            "replaceFields": false,
+            "binary": {
+              "left": "Value #B",
+              "operator": "/",
+              "right": "Value #A"
+            }
+          }
+        },
+        {
+          "id": "calculateField",
+          "options": {
+            "mode": "binary",
+            "alias": "Failures",
+            "replaceFields": false,
+            "binary": {
+              "left": "Value #A",
+              "operator": "-",
+              "right": "Value #B"
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value #B": true
+            },
+            "renameByName": {
+              "attributes_model": "Model",
+              "resources_service_version": "Version",
+              "Value #A": "Calls"
+            },
+            "indexByName": {
+              "attributes_model": 0,
+              "resources_service_version": 1,
+              "Value #A": 2,
+              "Failures": 3,
+              "Success rate": 4
+            }
+          }
+        }
+      ],
+      "options": {
+        "sortBy": [
+          {
+            "displayName": "Calls",
+            "desc": true
+          }
+        ],
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        },
+        "showHeader": true
+      },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "inspect": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Success rate"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-text"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "red",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 0.9
+                    },
+                    {
+                      "color": "green",
+                      "value": 0.97
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
       }
     }
   ]
