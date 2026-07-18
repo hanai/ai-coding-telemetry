@@ -1363,10 +1363,10 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum by (attributes_model) (count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" | attributes_success=\"true\" [$__auto])) / sum by (attributes_model) (count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" [$__auto]))",
+          "expr": "sum by (model) (count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" | attributes_success=\"true\" [$__auto])) / sum by (model) (count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" [$__auto]))",
           "queryType": "range",
           "refId": "A",
-          "legendFormat": "{{attributes_model}}"
+          "legendFormat": "{{model}}"
         }
       ],
       "options": {
@@ -1422,7 +1422,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum by (attributes_model, resources_service_version) (count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" [$__range]))",
+          "expr": "sum by (model, resources_service_version) (count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" [$__range]))",
           "queryType": "instant",
           "refId": "A"
         },
@@ -1432,7 +1432,7 @@
             "uid": "loki"
           },
           "editorMode": "code",
-          "expr": "sum by (attributes_model, resources_service_version) (count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" | attributes_success=\"true\" [$__range])) or sum by (attributes_model, resources_service_version) (count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" [$__range])) * 0",
+          "expr": "sum by (model, resources_service_version) (count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" | attributes_success=\"true\" [$__range])) or sum by (model, resources_service_version) (count_over_time({service_name=~\"codex.*\", model=~\"$codex_model\"} | json | attributes_event_name=\"codex.tool_result\" [$__range])) * 0",
           "queryType": "instant",
           "refId": "B"
         }
@@ -1476,12 +1476,12 @@
               "Value #B": true
             },
             "renameByName": {
-              "attributes_model": "Model",
+              "model": "Model",
               "resources_service_version": "Version",
               "Value #A": "Calls"
             },
             "indexByName": {
-              "attributes_model": 0,
+              "model": 0,
               "resources_service_version": 1,
               "Value #A": 2,
               "Failures": 3,
