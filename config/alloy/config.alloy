@@ -33,7 +33,23 @@ otelcol.processor.memory_limiter "ingest" {
 otelcol.processor.batch "ingest" {
   output {
     metrics = [otelcol.processor.transform.host_labels.input]
-    logs    = [otelcol.exporter.loki.to_loki.input]
+    logs    = [otelcol.processor.attributes.loki_labels.input]
+  }
+}
+
+// Ask otelcol.exporter.loki to promote the `model` log attribute to a Loki
+// index label. Only records carrying the attribute get the label: codex.*
+// events (incl. codex.tool_result) and claude-code api_request events.
+// Records ingested before this change stay unlabeled.
+otelcol.processor.attributes "loki_labels" {
+  action {
+    key    = "loki.attribute.labels"
+    action = "insert"
+    value  = "model"
+  }
+
+  output {
+    logs = [otelcol.exporter.loki.to_loki.input]
   }
 }
 
