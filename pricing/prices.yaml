@@ -127,6 +127,78 @@ prices:
     effective_from: 2026-06-01T00:00:00Z
     usd_per_million: 30.00
 
+  # --- Codex: gpt-5.6-sol (official OpenAI pricing, standard tier; GA 2026-07-09;
+  #     reasoning_output billed at output rate per OpenAI convention; cache_write
+  #     billed at 1.25x uncached input rate per OpenAI's GPT-5.6+ convention) ---
+  - id: codex-gpt56sol-input-2026-07-09
+    match: {model: gpt-5.6-sol, token_type: input}
+    effective_from: 2026-07-09T00:00:00Z
+    usd_per_million: 5.00
+  - id: codex-gpt56sol-output-2026-07-09
+    match: {model: gpt-5.6-sol, token_type: output}
+    effective_from: 2026-07-09T00:00:00Z
+    usd_per_million: 30.00
+  - id: codex-gpt56sol-cacheread-2026-07-09
+    match: {model: gpt-5.6-sol, token_type: cache_read}
+    effective_from: 2026-07-09T00:00:00Z
+    usd_per_million: 0.50
+  - id: codex-gpt56sol-cachewrite-2026-07-09
+    match: {model: gpt-5.6-sol, token_type: cache_write}
+    effective_from: 2026-07-09T00:00:00Z
+    usd_per_million: 6.25
+  - id: codex-gpt56sol-reasoning-2026-07-09
+    match: {model: gpt-5.6-sol, token_type: reasoning_output}
+    effective_from: 2026-07-09T00:00:00Z
+    usd_per_million: 30.00
+
+  # --- Codex: gpt-5.6-terra (official OpenAI pricing, standard tier; GA 2026-07-09;
+  #     reasoning_output billed at output rate per OpenAI convention; cache_write
+  #     billed at 1.25x uncached input rate per OpenAI's GPT-5.6+ convention) ---
+  - id: codex-gpt56terra-input-2026-07-09
+    match: {model: gpt-5.6-terra, token_type: input}
+    effective_from: 2026-07-09T00:00:00Z
+    usd_per_million: 2.50
+  - id: codex-gpt56terra-output-2026-07-09
+    match: {model: gpt-5.6-terra, token_type: output}
+    effective_from: 2026-07-09T00:00:00Z
+    usd_per_million: 15.00
+  - id: codex-gpt56terra-cacheread-2026-07-09
+    match: {model: gpt-5.6-terra, token_type: cache_read}
+    effective_from: 2026-07-09T00:00:00Z
+    usd_per_million: 0.25
+  - id: codex-gpt56terra-cachewrite-2026-07-09
+    match: {model: gpt-5.6-terra, token_type: cache_write}
+    effective_from: 2026-07-09T00:00:00Z
+    usd_per_million: 3.125
+  - id: codex-gpt56terra-reasoning-2026-07-09
+    match: {model: gpt-5.6-terra, token_type: reasoning_output}
+    effective_from: 2026-07-09T00:00:00Z
+    usd_per_million: 15.00
+
+  # --- Codex: gpt-5.6-luna (official OpenAI pricing, standard tier; GA 2026-07-09;
+  #     reasoning_output billed at output rate per OpenAI convention; cache_write
+  #     billed at 1.25x uncached input rate per OpenAI's GPT-5.6+ convention) ---
+  - id: codex-gpt56luna-input-2026-07-09
+    match: {model: gpt-5.6-luna, token_type: input}
+    effective_from: 2026-07-09T00:00:00Z
+    usd_per_million: 1.00
+  - id: codex-gpt56luna-output-2026-07-09
+    match: {model: gpt-5.6-luna, token_type: output}
+    effective_from: 2026-07-09T00:00:00Z
+    usd_per_million: 6.00
+  - id: codex-gpt56luna-cacheread-2026-07-09
+    match: {model: gpt-5.6-luna, token_type: cache_read}
+    effective_from: 2026-07-09T00:00:00Z
+    usd_per_million: 0.10
+  - id: codex-gpt56luna-cachewrite-2026-07-09
+    match: {model: gpt-5.6-luna, token_type: cache_write}
+    effective_from: 2026-07-09T00:00:00Z
+    usd_per_million: 1.25
+  - id: codex-gpt56luna-reasoning-2026-07-09
+    match: {model: gpt-5.6-luna, token_type: reasoning_output}
+    effective_from: 2026-07-09T00:00:00Z
+    usd_per_million: 6.00
+
   # --- Codex: gpt-5.4-mini (LiteLLM provider=openai, official; auth_mode selector
   #     retained; reasoning_output billed at output rate per OpenAI convention) ---
   - id: codex-gpt54mini-input-2026-06-01
