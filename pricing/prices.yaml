@@ -21,6 +21,24 @@ prices:
     effective_from: 2026-06-01T00:00:00Z
     usd_per_million: 12.50
 
+  # --- Claude Code: claude-opus-5 (LiteLLM provider=anthropic, official) ---
+  - id: claude-opus5-input-2026-06-01
+    match: {model: claude-opus-5, token_type: input}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 5.00
+  - id: claude-opus5-output-2026-06-01
+    match: {model: claude-opus-5, token_type: output}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 25.00
+  - id: claude-opus5-cacheread-2026-06-01
+    match: {model: claude-opus-5, token_type: cache_read}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 0.50
+  - id: claude-opus5-cachewrite-2026-06-01
+    match: {model: claude-opus-5, token_type: cache_write}
+    effective_from: 2026-06-01T00:00:00Z
+    usd_per_million: 6.25
+
   # --- Claude Code: claude-opus-4-8 (LiteLLM provider=anthropic, official) ---
   - id: claude-opus48-input-2026-06-01
     match: {model: claude-opus-4-8, token_type: input}
